@@ -14,6 +14,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [signOutFailed, setSignOutFailed] = useState(false)
   // Who is signed in right now, readable from callbacks that outlive a render.
   const currentUserId = useRef<string | null>(null)
+  // Counts sessions: it goes up whenever a session ends or another person takes over, even for the same
+  // email, so a late sign out error can tell whether it still belongs to the session it was started in.
+  const sessionEpoch = useRef(0)
   const [session, setSession] = useState<api.Session | null>(null)
   const [account, setAccount] = useState<{ userId: string; value: api.Account } | null>(null)
 
@@ -26,7 +29,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       settled = true
       if (s) setLeftOnPurpose(false)
       // A sign out failure belongs to one session: it ends with that session or when another person takes over.
-      if (!s || (currentUserId.current && currentUserId.current !== s.userId)) setSignOutFailed(false)
+      if (!s || (currentUserId.current && currentUserId.current !== s.userId)) {
+        setSignOutFailed(false)
+        sessionEpoch.current += 1
+      }
       currentUserId.current = s?.userId ?? null
       setSession((prev) => (prev?.userId === s?.userId && prev?.email === s?.email ? prev : s))
       setKnown(true)
@@ -54,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     setLeftOnPurpose(true)
     setSignOutFailed(false)
-    const startedFor = currentUserId.current
+    const startedIn = sessionEpoch.current
     let ended = false
     try {
       await api.signOut()
@@ -68,11 +74,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } finally {
       // A sign out that did not happen must not make a later expiry forget the page.
-      // Warn only the person who asked: if the session ended or someone else took over before the error
-      // arrived, there is nothing left to warn about.
-      if (!ended && currentUserId.current && currentUserId.current === startedFor) {
+      if (!ended) {
         setLeftOnPurpose(false)
-        setSignOutFailed(true)
+        // Warn only the session that asked: if it ended or someone took over before the error arrived,
+        // there is nothing left to warn about.
+        if (currentUserId.current && sessionEpoch.current === startedIn) setSignOutFailed(true)
       }
     }
   }
