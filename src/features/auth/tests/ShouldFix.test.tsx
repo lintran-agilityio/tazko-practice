@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../../app/App'
+import { AuthProvider } from '../AuthProvider'
+import { useAuth } from '../useAuth'
 import { mockAuth, session } from './mockAuth'
 
 vi.mock('../api')
@@ -105,6 +107,41 @@ describe('M3 review follow-ups (#203)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     await screen.findByRole('navigation', { name: 'Main' })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('does not show a sign out failure to the same person who signed back in meanwhile', async () => {
+    const auth = mockAuth(session('minh'))
+    auth.api.signOut.mockImplementation(async () => {
+      act(() => auth.emit(null))
+      act(() => auth.emit(session('minh')))
+      throw new Error('late error')
+    })
+    renderAt('/board')
+    await screen.findByRole('heading', { level: 1, name: 'Board' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await screen.findByRole('navigation', { name: 'Main' })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('stops treating the exit as on purpose when sign out failed, even if the session ended', async () => {
+    const auth = mockAuth(session('minh'))
+    auth.api.signOut.mockImplementation(async () => {
+      act(() => auth.emit(null))
+      throw new Error('late error')
+    })
+    function Probe() {
+      const { leftOnPurpose, signOut } = useAuth()
+      return (
+        <button onClick={() => void signOut()}>{leftOnPurpose ? 'left:true' : 'left:false'}</button>
+      )
+    }
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'left:false' }))
+    expect(await screen.findByRole('button', { name: 'left:false' })).toBeInTheDocument()
   })
 
   it('logs only the message of an account load error, never its details', async () => {
