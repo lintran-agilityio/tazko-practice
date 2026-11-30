@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import * as api from './api'
 
 const field =
@@ -26,6 +26,8 @@ export default function SignIn() {
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<Errors>({})
   const [pending, setPending] = useState(false)
+  const emailRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -33,7 +35,11 @@ export default function SignIn() {
     const clean = email.trim().toLowerCase()
     const found = check(clean, password)
     setErrors(found)
-    if (Object.keys(found).length > 0) return
+    if (Object.keys(found).length > 0) {
+      // Move focus to the first invalid field; its error text is a live alert.
+      ;(found.email ? emailRef : passwordRef).current?.focus()
+      return
+    }
     setPending(true)
     try {
       const { error } = await api.signInWithPassword(clean, password)
@@ -56,6 +62,7 @@ export default function SignIn() {
           </label>
           <input
             id="email"
+            ref={emailRef}
             type="email"
             autoComplete="username"
             value={email}
@@ -65,7 +72,7 @@ export default function SignIn() {
             className={field}
           />
           {errors.email && (
-            <p id="email-hint" className={message}>
+            <p id="email-hint" role="alert" className={message}>
               {errors.email}
             </p>
           )}
@@ -76,6 +83,7 @@ export default function SignIn() {
           </label>
           <input
             id="password"
+            ref={passwordRef}
             type="password"
             autoComplete="current-password"
             value={password}
@@ -85,7 +93,7 @@ export default function SignIn() {
             className={field}
           />
           {errors.password && (
-            <p id="password-hint" className={message}>
+            <p id="password-hint" role="alert" className={message}>
               {errors.password}
             </p>
           )}
