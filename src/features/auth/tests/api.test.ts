@@ -57,6 +57,7 @@ describe('signInWithPassword error mapping', () => {
       message: 'The email or password is not right',
     })
     expect(JSON.stringify(error)).not.toContain('domain')
+    expect(JSON.stringify(error)).not.toContain('email_domain_not_allowed')
   })
 
   it('maps a network failure or a server error to a try again message', async () => {
