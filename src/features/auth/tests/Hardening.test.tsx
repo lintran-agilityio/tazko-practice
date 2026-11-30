@@ -36,25 +36,9 @@ describe('return path after sign in is same-origin only (#29)', () => {
   })
 })
 
+// The fallback to a local sign out is tested with the real api in SignOutRealApi.test.tsx.
 describe('a failed sign out (#27)', () => {
   beforeEach(() => vi.resetAllMocks())
-
-  it('falls back to a local sign out and leaves no unhandled rejection', async () => {
-    const auth = mockAuth(session('minh'))
-    auth.api.signOut.mockRejectedValueOnce(new Error('network')).mockImplementationOnce(async () => {
-      act(() => auth.emit(null))
-    })
-    render(
-      <MemoryRouter initialEntries={['/board']}>
-        <App />
-      </MemoryRouter>,
-    )
-    await h1('Board')
-    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
-    expect(await h1('Sign in')).toBeInTheDocument()
-    expect(auth.api.signOut).toHaveBeenCalledTimes(2)
-    expect(auth.api.signOut).toHaveBeenLastCalledWith('local')
-  })
 
   it('when both fail, stays signed in and an expiry later still keeps the page', async () => {
     const auth = mockAuth(session('minh'))
@@ -76,5 +60,25 @@ describe('a failed sign out (#27)', () => {
     await userEvent.type(await screen.findByLabelText('Email'), 'minh@acme.test')
     await userEvent.type(await screen.findByLabelText('Password'), 'pw-123456{Enter}')
     expect(await h1('Board')).toBeInTheDocument()
+  })
+})
+
+describe('a late getSession result (stale session)', () => {
+  beforeEach(() => vi.resetAllMocks())
+
+  it('does not bring back a session after onAuthChange already said signed out', async () => {
+    const auth = mockAuth(null)
+    let resolve!: (s: ReturnType<typeof session>) => void
+    auth.api.getSession.mockReturnValue(new Promise((r) => (resolve = r)))
+    render(
+      <MemoryRouter initialEntries={['/board']}>
+        <App />
+      </MemoryRouter>,
+    )
+    act(() => auth.emit(null))
+    expect(await h1('Sign in')).toBeInTheDocument()
+    await act(async () => resolve(session('minh')))
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
   })
 })

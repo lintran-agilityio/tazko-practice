@@ -1,13 +1,32 @@
+import { AuthRetryableFetchError } from '@supabase/auth-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The real api.ts, with supabase-js replaced: sign-in errors are mapped by status and code,
 // never by message text (M3, owner decision).
 const signIn = vi.fn()
+const supaSignOut = vi.fn()
 vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ auth: { signInWithPassword: signIn } }),
+  createClient: () => ({ auth: { signInWithPassword: signIn, signOut: supaSignOut } }),
 }))
 
-import { allowedDomains, signInWithPassword } from '../api'
+import { allowedDomains, signInWithPassword, signOut } from '../api'
+
+describe('signOut', () => {
+  beforeEach(() => supaSignOut.mockReset())
+
+  // supabase-js returns { error } on a network or 5xx failure; it does not throw.
+  it('rejects when supabase-js returns an error, so callers can fall back', async () => {
+    const error = new AuthRetryableFetchError('Failed to fetch', 0)
+    supaSignOut.mockResolvedValue({ error })
+    await expect(signOut()).rejects.toBe(error)
+  })
+
+  it('resolves on success and passes the scope through', async () => {
+    supaSignOut.mockResolvedValue({ error: null })
+    await signOut('local')
+    expect(supaSignOut).toHaveBeenCalledWith({ scope: 'local' })
+  })
+})
 
 const fail = (status: number | undefined, code: string | undefined, message: string) =>
   signIn.mockResolvedValue({ data: {}, error: { status, code, message } })
@@ -57,6 +76,7 @@ describe('signInWithPassword error mapping', () => {
       message: 'The email or password is not right',
     })
     expect(JSON.stringify(error)).not.toContain('domain')
+    expect(JSON.stringify(error)).not.toContain('email_domain_not_allowed')
   })
 
   it('maps a network failure or a server error to a try again message', async () => {

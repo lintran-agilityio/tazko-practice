@@ -255,7 +255,7 @@ Hours are the estimate for one person at 8 working hours a day, covering build a
 
 - [ ] Sign in states: wrong password, offline and session expired. Each keeps the typed email and offers a way forward. A refused token refresh (no password involved) sends the person to Sign in with "Your session has expired".
 - [ ] Map the access token hook error: "Your company domain is no longer allowed. Contact your Owner" appears only when the password verified and the domain is gone (G-20, Q20). For an unverified caller, a wrong password and a removed domain give the same message, "The email or password is not right", so nobody can probe which domains were removed. The hook error text is never sent to the browser as is.
-- [ ] Set the Auth password rules in `config.toml` (the hosted project is set in M20c): a minimum length and leaked-password protection, so the server refuses weak or common passwords even when the API is called directly (G-21).
+- [ ] Set the Auth password rules in `config.toml` (the hosted project is set in M20c): a minimum length of 8 and leaked-password protection, so the server refuses weak or common passwords even when the API is called directly (G-21). On the hosted project, `site_url` and `additional_redirect_urls` must be the exact production URLs, with no wildcards.
 - [ ] Rate limits on sign-in attempts, per email and per IP address, with the numbers written in the config and in the README.
 - [ ] Tests: wrong password with a removed domain gives the generic message; a refused refresh lands on Sign in; a direct API call with a short password, and with a leaked one, is refused; the rate limit blocks the next attempt.
 
@@ -781,6 +781,8 @@ Settle each one before the milestone that needs it. Out of scope for now: real-t
 | Q27 | When does `last_seen_at` exist? Decided: from M4, because Profile shows Last seen. M14 only shows it on Members. | Decided (M4) |
 | Q28 | Where do the Company detail figures come from? Decided: a counts-only RPC `company_counts` built in M17 (members, boards, cards created this month, active last 7 days), reused by `usage_counts` in M19. A Super admin never reads Activity rows (G-14). | Decided (M17) |
 | Q29 | Can an archived member be added back, and can a company lose its last Owner? Decided (M2 security review): an Owner restores a membership through `restore_membership` (G-19), and the database refuses to demote or archive the last active Owner of a company. An Owner of an archived company writes nothing there. | Decided (M2) |
+| Q30 | The Sign in hint puts the company domains in the public Sign in bundle (`VITE_ALLOWED_EMAIL_DOMAINS`). Is that acceptable? Accepted by the owner on 2026-11-27: the hint stays, the database still decides and G-20 still holds. | Accepted (M3); explicit exception to G-20: the list is public, the database still decides |
+| Q31 | `role_of` also checks that the company is not archived but does not lock the company row, so an archive at the same moment can race a restore. Low impact; fix only if it ever matters. | Open (low impact) |
 
 ## Prototype to-do (Version 36)
 

@@ -36,8 +36,10 @@ export type SignInError = {
 
 const NOT_RIGHT = 'The email or password is not right'
 /**
- * Maps by HTTP status, never by message text. The access token hook's 403 stays
- * generic, so nobody can probe which domains were removed (G-20; its own message is M3b).
+ * Maps by HTTP status, never by message text. The access token hook's 403 shows the same
+ * generic message as a wrong password. The hook's raw `email_domain_not_allowed: ...` text
+ * still reaches the network response for a caller who proved the password; the browser never
+ * shows it (G-20; its own message is M3b).
  */
 export function mapSignInError(status: number | undefined): SignInError {
   if (status === 400) return { kind: 'invalid_credentials', message: NOT_RIGHT }
@@ -53,9 +55,15 @@ export async function signInWithPassword(
   return { error: error ? mapSignInError(error.status) : null }
 }
 
-/** `local` ends this browser's session only, as a fallback when the server call fails. */
+/**
+ * The default scope is global on purpose: it revokes the refresh tokens on every device.
+ * `local` ends this browser's session only, as a fallback when the server call fails.
+ * supabase-js returns network and 5xx failures as `{ error }` and does not throw, so rethrow
+ * here or the caller's fallback never runs.
+ */
 export async function signOut(scope?: 'local'): Promise<void> {
-  await supabase().auth.signOut(scope ? { scope } : undefined)
+  const { error } = await supabase().auth.signOut(scope ? { scope } : undefined)
+  if (error) throw error
 }
 
 /** The role comes from last_company_id, else the first active membership (I11). RLS limits the rows. */

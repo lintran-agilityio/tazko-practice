@@ -105,3 +105,30 @@ describe("Sign out (M3-1)", () => {
     expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument();
   });
 });
+
+describe("Sign in focus and announcements (a11y)", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockAuth(null);
+  });
+
+  it("focuses the email field after an invalid submit and announces its error", async () => {
+    renderAt("/sign-in");
+    await userEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+    expect(await email()).toHaveFocus();
+    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual([
+      "Enter your email",
+      "Enter your password",
+    ]);
+    expect(await email()).toHaveAccessibleDescription("Enter your email");
+  });
+
+  it("focuses the password field when only it is invalid", async () => {
+    renderAt("/sign-in");
+    await userEvent.type(await email(), `minh@${domain}`);
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await password()).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter your password");
+    expect(await password()).toHaveAccessibleDescription("Enter your password");
+  });
+});
