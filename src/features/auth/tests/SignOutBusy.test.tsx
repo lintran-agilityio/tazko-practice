@@ -53,6 +53,33 @@ describe('Sign out while the request runs (#205)', () => {
     expect(await screen.findByRole('button', { name: 'Sign out' })).toBeEnabled()
   })
 
+  it('keeps the button of the new session busy when an old sign out answers late', async () => {
+    const auth = mockAuth(session('minh'))
+    let finishOld: () => void = () => {}
+    let calls = 0
+    auth.api.signOut.mockImplementation(() => {
+      calls += 1
+      if (calls === 1) return new Promise<void>((r) => (finishOld = r))
+      return new Promise<void>(() => {}) // the new session own request keeps running
+    })
+    auth.api.signInWithPassword.mockImplementation(async () => {
+      auth.api.getSession.mockResolvedValue(session('hoa'))
+      act(() => auth.emit(session('hoa')))
+      return { error: null }
+    })
+    renderAt('/board')
+    await screen.findByRole('heading', { level: 1, name: 'Board' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    act(() => auth.emit(null))
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    await userEvent.type(await screen.findByLabelText('Email'), 'hoa@acme.test')
+    await userEvent.type(await screen.findByLabelText('Password'), 'pw-123456{Enter}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await screen.findByRole('button', { name: 'Signing out…' })
+    await act(async () => finishOld())
+    expect(screen.getByRole('button', { name: 'Signing out…' })).toBeDisabled()
+  })
+
   it('enables the button again, with the failure message, when sign out fails', async () => {
     const auth = mockAuth(session('minh'))
     auth.api.signOut.mockRejectedValue(new Error('network'))
