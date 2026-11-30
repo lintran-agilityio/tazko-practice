@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -38,6 +38,26 @@ describe('M3 review follow-ups (#203)', () => {
     await screen.findByRole('alert')
     auth.api.signOut.mockResolvedValue(undefined)
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('does not show the sign out failure to the next person who signs in', async () => {
+    const auth = mockAuth(session('minh'))
+    auth.api.signOut.mockRejectedValue(new Error('network'))
+    auth.api.signInWithPassword.mockImplementation(async () => {
+      auth.api.getSession.mockResolvedValue(session('hoa'))
+      act(() => auth.emit(session('hoa')))
+      return { error: null }
+    })
+    renderAt('/board')
+    await screen.findByRole('heading', { level: 1, name: 'Board' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await screen.findByRole('alert')
+    act(() => auth.emit(null))
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    await userEvent.type(await screen.findByLabelText('Email'), 'hoa@acme.test')
+    await userEvent.type(await screen.findByLabelText('Password'), 'pw-123456{Enter}')
+    await screen.findByRole('navigation', { name: 'Main' })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
