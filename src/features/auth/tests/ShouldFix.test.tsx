@@ -113,7 +113,7 @@ describe('M3 review follow-ups (#203)', () => {
     const auth = mockAuth(session('minh'))
     auth.api.signOut.mockImplementation(async () => {
       act(() => auth.emit(null))
-      act(() => auth.emit(session('minh')))
+      act(() => auth.emit(session('minh', 2)))
       throw new Error('late error')
     })
     renderAt('/board')

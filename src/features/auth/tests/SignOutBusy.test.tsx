@@ -104,6 +104,18 @@ describe('Sign out while the request runs (#205)', () => {
     expect(auth.api.signOut).not.toHaveBeenCalledWith('local')
   })
 
+  it('drops the failure message when the same person gets a new session without a sign out in between', async () => {
+    const auth = mockAuth(session('minh'))
+    auth.api.signOut.mockRejectedValue(new Error('network'))
+    renderAt('/board')
+    await screen.findByRole('heading', { level: 1, name: 'Board' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await screen.findByRole('alert')
+    act(() => auth.emit(session('minh', 2)))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled()
+  })
+
   it('enables the button again, with the failure message, when sign out fails', async () => {
     const auth = mockAuth(session('minh'))
     auth.api.signOut.mockRejectedValue(new Error('network'))
