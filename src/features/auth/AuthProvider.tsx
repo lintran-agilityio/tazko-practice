@@ -81,8 +81,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Still signed in; signOutFailed tells the person.
       }
     } finally {
-      signingOutNow.current = false
-      setSigningOut(false)
+      // Release the busy state only if this is still the session that asked. When the session ended or changed,
+      // onAuthChange already released it, and a late answer must not free the next session's own sign out.
+      if (sessionEpoch.current === startedIn) {
+        signingOutNow.current = false
+        setSigningOut(false)
+      }
       // A sign out that did not happen must not make a later expiry forget the page.
       if (!ended) {
         setLeftOnPurpose(false)
