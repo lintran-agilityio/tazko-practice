@@ -36,8 +36,10 @@ export type SignInError = {
 
 const NOT_RIGHT = 'The email or password is not right'
 /**
- * Maps by HTTP status, never by message text. The access token hook's 403 stays
- * generic, so nobody can probe which domains were removed (G-20; its own message is M3b).
+ * Maps by HTTP status, never by message text. The access token hook's 403 shows the same
+ * generic message as a wrong password. The hook's raw `email_domain_not_allowed: ...` text
+ * still reaches the network response for a caller who proved the password; the browser never
+ * shows it (G-20; its own message is M3b).
  */
 export function mapSignInError(status: number | undefined): SignInError {
   if (status === 400) return { kind: 'invalid_credentials', message: NOT_RIGHT }
