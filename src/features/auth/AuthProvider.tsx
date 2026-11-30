@@ -34,6 +34,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!s || (currentUserId.current && currentUserId.current !== s.userId)) {
         setSignOutFailed(false)
         sessionEpoch.current += 1
+        // The session ended, so no sign out of it is still running as far as the next person is concerned.
+        signingOutNow.current = false
+        setSigningOut(false)
       }
       currentUserId.current = s?.userId ?? null
       setSession((prev) => (prev?.userId === s?.userId && prev?.email === s?.email ? prev : s))
