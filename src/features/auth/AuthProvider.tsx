@@ -16,20 +16,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let live = true
+    // getSession only fills the gap before the first auth event; after that it is stale.
+    let settled = false
     const unsubscribe = api.onAuthChange((s) => {
       if (!live) return
+      settled = true
       if (s) setLeftOnPurpose(false)
       setSession((prev) => (prev?.userId === s?.userId && prev?.email === s?.email ? prev : s))
       setKnown(true)
     })
     api.getSession().then(
       (s) => {
-        if (!live) return
+        if (!live || settled) return
+        settled = true
         if (s) setLeftOnPurpose(false)
-        setSession((prev) => prev ?? s)
+        setSession(s)
         setKnown(true)
       },
-      () => live && setKnown(true),
+      () => {
+        if (live && !settled) setKnown(true)
+      },
     )
     return () => {
       live = false
