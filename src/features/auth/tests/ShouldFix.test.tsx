@@ -61,6 +61,39 @@ describe('M3 review follow-ups (#203)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('clears the sign out failure when the session changes to another person', async () => {
+    const auth = mockAuth(session('minh'))
+    auth.api.signOut.mockRejectedValue(new Error('network'))
+    renderAt('/board')
+    await screen.findByRole('heading', { level: 1, name: 'Board' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await screen.findByRole('alert')
+    act(() => auth.emit(session('hoa')))
+    await screen.findByRole('navigation', { name: 'Main' })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('does not bring the failure back when the session ended before the error arrived', async () => {
+    const auth = mockAuth(session('minh'))
+    auth.api.signOut.mockImplementation(async () => {
+      act(() => auth.emit(null))
+      throw new Error('late error')
+    })
+    auth.api.signInWithPassword.mockImplementation(async () => {
+      auth.api.getSession.mockResolvedValue(session('hoa'))
+      act(() => auth.emit(session('hoa')))
+      return { error: null }
+    })
+    renderAt('/board')
+    await screen.findByRole('heading', { level: 1, name: 'Board' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+    await userEvent.type(await screen.findByLabelText('Email'), 'hoa@acme.test')
+    await userEvent.type(await screen.findByLabelText('Password'), 'pw-123456{Enter}')
+    await screen.findByRole('navigation', { name: 'Main' })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('logs only the message of an account load error, never its details', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const auth = mockAuth(session('pat'))
