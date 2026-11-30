@@ -12,6 +12,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [known, setKnown] = useState(false)
   const [leftOnPurpose, setLeftOnPurpose] = useState(false)
   const [signOutFailed, setSignOutFailed] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const signingOutNow = useRef(false) // read synchronously so a fast double click cannot start two
   // Who is signed in right now, readable from callbacks that outlive a render.
   const currentUserId = useRef<string | null>(null)
   // Counts sessions: it goes up whenever a session ends or another person takes over, even for the same
@@ -58,6 +60,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const userId = session?.userId
   const signOut = async () => {
+    if (signingOutNow.current) return
+    signingOutNow.current = true
+    setSigningOut(true)
     setLeftOnPurpose(true)
     setSignOutFailed(false)
     const startedIn = sessionEpoch.current
@@ -73,6 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Still signed in; signOutFailed tells the person.
       }
     } finally {
+      signingOutNow.current = false
+      setSigningOut(false)
       // A sign out that did not happen must not make a later expiry forget the page.
       if (!ended) {
         setLeftOnPurpose(false)
@@ -104,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loading = !known || (session !== null && current === null)
 
   return (
-    <AuthContext value={{ loading, session, account: current, signOut, leftOnPurpose, signOutFailed }}>
+    <AuthContext value={{ loading, session, account: current, signOut, leftOnPurpose, signOutFailed, signingOut }}>
       {children}
     </AuthContext>
   )
