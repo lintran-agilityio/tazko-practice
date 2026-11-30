@@ -8,7 +8,7 @@ const groups = Object.keys(groupLabels) as Screen['group'][]
 const roleLabel = { owner: 'Owner', member: 'Member', observer: 'Observer' } as const
 
 export default function Shell() {
-  const { account, signOut, signOutFailed } = useAuth()
+  const { account, signOut, signOutFailed, signingOut } = useAuth()
   const chip = account?.role
     ? roleLabel[account.role]
     : account?.isSuperAdmin
@@ -100,9 +100,11 @@ export default function Shell() {
             <button
               type="button"
               onClick={() => void signOut()}
-              className="min-h-(--tap-min) rounded-md border border-field-border px-3 text-left"
+              disabled={signingOut}
+              aria-busy={signingOut}
+              className="min-h-(--tap-min) rounded-md border border-field-border px-3 text-left disabled:opacity-60"
             >
-              Sign out
+              {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
             {signOutFailed && (
               <p role="alert" className="text-sm text-red-700">

@@ -5,11 +5,39 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // never by message text (M3, owner decision).
 const signIn = vi.fn()
 const supaSignOut = vi.fn()
+const supaGetSession = vi.fn()
 vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ auth: { signInWithPassword: signIn, signOut: supaSignOut } }),
+  createClient: () => ({
+    auth: { signInWithPassword: signIn, signOut: supaSignOut, getSession: supaGetSession },
+  }),
 }))
 
-import { allowedDomains, signInWithPassword, signOut } from '../api'
+import { allowedDomains, getSession, signInWithPassword, signOut } from '../api'
+
+const jwt = (claims: object) =>
+  `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`
+
+describe('getSession', () => {
+  // Two sign ins of the same person are two sessions: the app tells them apart by session_id.
+  it('returns the session_id claim of the access token as sessionId', async () => {
+    supaGetSession.mockResolvedValue({
+      data: { session: { access_token: jwt({ session_id: 'abc-123' }), user: { id: 'u1', email: 'a@b.co' } } },
+    })
+    expect(await getSession()).toEqual({ userId: 'u1', sessionId: 'abc-123', email: 'a@b.co' })
+  })
+
+  it('falls back to the user id when the token has no session_id', async () => {
+    supaGetSession.mockResolvedValue({
+      data: { session: { access_token: jwt({}), user: { id: 'u1', email: 'a@b.co' } } },
+    })
+    expect((await getSession())?.sessionId).toBe('u1')
+  })
+
+  it('returns null when signed out', async () => {
+    supaGetSession.mockResolvedValue({ data: { session: null } })
+    expect(await getSession()).toBeNull()
+  })
+})
 
 describe('signOut', () => {
   beforeEach(() => supaSignOut.mockReset())

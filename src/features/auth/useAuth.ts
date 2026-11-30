@@ -11,6 +11,8 @@ export type AuthState = {
   leftOnPurpose: boolean
   /** True when the last Sign out did not end the session: the person is still signed in. */
   signOutFailed: boolean
+  /** True while a sign out request runs: ignore more clicks and show that it is processing. */
+  signingOut: boolean
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

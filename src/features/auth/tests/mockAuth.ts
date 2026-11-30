@@ -12,7 +12,7 @@ import * as api from "../api";
  *   loadAccount(userId): Promise<Account>   // I11: last_company_id, else first active membership
  *   allowedDomains(): string[]              // from VITE_ALLOWED_EMAIL_DOMAINS, a hint only (G-20)
  */
-export type Session = { userId: string; email: string };
+export type Session = { userId: string; sessionId: string; email: string };
 export type Account = {
   displayName: string;
   role: "owner" | "member" | "observer" | null;
@@ -26,8 +26,10 @@ export const linh: Account = { displayName: "Linh", role: null, isSuperAdmin: tr
 
 export const domain = "acme.test";
 
-export const session = (name: string): Session => ({
+/** `n` tells two sessions of the same person apart: signing in again gives a new sessionId. */
+export const session = (name: string, n = 1): Session => ({
   userId: `id-${name}`,
+  sessionId: `s-${name}-${n}`,
   email: `${name}@${domain}`,
 });
 
