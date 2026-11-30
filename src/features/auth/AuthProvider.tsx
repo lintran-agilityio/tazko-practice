@@ -74,6 +74,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.signOut()
       ended = true
     } catch {
+      // The fallback ends whoever is signed in now. If the session changed while the request ran,
+      // that is someone who did not ask, so leave them alone.
+      if (sessionEpoch.current !== startedIn) return
       try {
         await api.signOut('local')
         ended = true
