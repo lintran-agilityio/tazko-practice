@@ -78,3 +78,23 @@ describe('a failed sign out (#27)', () => {
     expect(await h1('Board')).toBeInTheDocument()
   })
 })
+
+describe('a late getSession result (stale session)', () => {
+  beforeEach(() => vi.resetAllMocks())
+
+  it('does not bring back a session after onAuthChange already said signed out', async () => {
+    const auth = mockAuth(null)
+    let resolve!: (s: ReturnType<typeof session>) => void
+    auth.api.getSession.mockReturnValue(new Promise((r) => (resolve = r)))
+    render(
+      <MemoryRouter initialEntries={['/board']}>
+        <App />
+      </MemoryRouter>,
+    )
+    act(() => auth.emit(null))
+    expect(await h1('Sign in')).toBeInTheDocument()
+    await act(async () => resolve(session('minh')))
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+  })
+})
