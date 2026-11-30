@@ -53,9 +53,15 @@ export async function signInWithPassword(
   return { error: error ? mapSignInError(error.status) : null }
 }
 
-/** `local` ends this browser's session only, as a fallback when the server call fails. */
+/**
+ * The default scope is global on purpose: it revokes the refresh tokens on every device.
+ * `local` ends this browser's session only, as a fallback when the server call fails.
+ * supabase-js returns network and 5xx failures as `{ error }` and does not throw, so rethrow
+ * here or the caller's fallback never runs.
+ */
 export async function signOut(scope?: 'local'): Promise<void> {
-  await supabase().auth.signOut(scope ? { scope } : undefined)
+  const { error } = await supabase().auth.signOut(scope ? { scope } : undefined)
+  if (error) throw error
 }
 
 /** The role comes from last_company_id, else the first active membership (I11). RLS limits the rows. */
