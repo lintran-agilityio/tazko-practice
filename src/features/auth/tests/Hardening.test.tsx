@@ -36,25 +36,9 @@ describe('return path after sign in is same-origin only (#29)', () => {
   })
 })
 
+// The fallback to a local sign out is tested with the real api in SignOutRealApi.test.tsx.
 describe('a failed sign out (#27)', () => {
   beforeEach(() => vi.resetAllMocks())
-
-  it('falls back to a local sign out and leaves no unhandled rejection', async () => {
-    const auth = mockAuth(session('minh'))
-    auth.api.signOut.mockRejectedValueOnce(new Error('network')).mockImplementationOnce(async () => {
-      act(() => auth.emit(null))
-    })
-    render(
-      <MemoryRouter initialEntries={['/board']}>
-        <App />
-      </MemoryRouter>,
-    )
-    await h1('Board')
-    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
-    expect(await h1('Sign in')).toBeInTheDocument()
-    expect(auth.api.signOut).toHaveBeenCalledTimes(2)
-    expect(auth.api.signOut).toHaveBeenLastCalledWith('local')
-  })
 
   it('when both fail, stays signed in and an expiry later still keeps the page', async () => {
     const auth = mockAuth(session('minh'))
