@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as api from './api'
 import { AuthContext } from './useAuth'
 
@@ -12,6 +12,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [known, setKnown] = useState(false)
   const [leftOnPurpose, setLeftOnPurpose] = useState(false)
   const [signOutFailed, setSignOutFailed] = useState(false)
+  // Who is signed in right now, readable from callbacks that outlive a render.
+  const currentUserId = useRef<string | null>(null)
   const [session, setSession] = useState<api.Session | null>(null)
   const [account, setAccount] = useState<{ userId: string; value: api.Account } | null>(null)
 
@@ -23,7 +25,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!live) return
       settled = true
       if (s) setLeftOnPurpose(false)
-      else setSignOutFailed(false) // the session ended, so the old failure no longer applies
+      // A sign out failure belongs to one session: it ends with that session or when another person takes over.
+      if (!s || (currentUserId.current && currentUserId.current !== s.userId)) setSignOutFailed(false)
+      currentUserId.current = s?.userId ?? null
       setSession((prev) => (prev?.userId === s?.userId && prev?.email === s?.email ? prev : s))
       setKnown(true)
     })
@@ -31,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (s) => {
         if (!live || settled) return
         settled = true
+        currentUserId.current = s?.userId ?? null
         if (s) setLeftOnPurpose(false)
         setSession(s)
         setKnown(true)
@@ -62,7 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } finally {
       // A sign out that did not happen must not make a later expiry forget the page.
-      if (!ended) {
+      // If the session already ended (the event came before the error), there is nothing left to warn about.
+      if (!ended && currentUserId.current) {
         setLeftOnPurpose(false)
         setSignOutFailed(true)
       }
