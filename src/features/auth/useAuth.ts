@@ -9,6 +9,8 @@ export type AuthState = {
   signOut: () => Promise<void>
   /** True after the person chose Sign out: the next sign in goes Home, not back to a page. */
   leftOnPurpose: boolean
+  /** True when the last Sign out did not end the session: the person is still signed in. */
+  signOutFailed: boolean
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

@@ -20,7 +20,7 @@ const safe = (from: unknown): string => {
 /** Minimal visible status while the session loads: no app chrome, no page heading. */
 function Loading() {
   return (
-    <p role="status" aria-busy="true" className="p-4 text-muted">
+    <p role="status" aria-label="Loading" aria-busy="true" className="p-4 text-muted">
       Loading
     </p>
   )
