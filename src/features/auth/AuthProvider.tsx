@@ -62,7 +62,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let live = true
     api.loadAccount(userId).then(
       (value) => live && setAccount({ userId, value }),
-      () => live && setAccount({ userId, value: emptyAccount(email) }),
+      (err: unknown) => {
+        if (!live) return
+        // The footer still shows the email local part with no role chip. Log the cause only, not the email.
+        console.error('Could not load the account', err)
+        setAccount({ userId, value: emptyAccount(email) })
+      },
     )
     return () => {
       live = false
