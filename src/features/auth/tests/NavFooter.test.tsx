@@ -54,4 +54,18 @@ describe("navigation footer (M3-4)", () => {
     await screen.findByRole("navigation", { name: "Main" });
     expect(auth.api.loadAccount).toHaveBeenCalledWith("id-hoa");
   });
+
+  it("when the account fails to load: email local part, no chip, one console.error without the email", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const auth = mockAuth(session("pat"));
+    auth.api.loadAccount.mockRejectedValue(new Error("boom"));
+    renderHome();
+    await screen.findByRole("navigation", { name: "Main" });
+    const group = screen.getByRole("group", { name: "Signed in as" });
+    expect(group).toHaveTextContent(/^patSign out$/);
+    expect(group.querySelectorAll("span")).toHaveLength(1);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(error.mock.calls)).not.toContain("pat@");
+    error.mockRestore();
+  });
 });
