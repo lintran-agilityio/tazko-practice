@@ -23,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!live) return
       settled = true
       if (s) setLeftOnPurpose(false)
+      else setSignOutFailed(false) // the session ended, so the old failure no longer applies
       setSession((prev) => (prev?.userId === s?.userId && prev?.email === s?.email ? prev : s))
       setKnown(true)
     })
