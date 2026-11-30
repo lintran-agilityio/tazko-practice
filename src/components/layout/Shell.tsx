@@ -8,7 +8,7 @@ const groups = Object.keys(groupLabels) as Screen['group'][]
 const roleLabel = { owner: 'Owner', member: 'Member', observer: 'Observer' } as const
 
 export default function Shell() {
-  const { account, signOut } = useAuth()
+  const { account, signOut, signOutFailed } = useAuth()
   const chip = account?.role
     ? roleLabel[account.role]
     : account?.isSuperAdmin
@@ -104,6 +104,11 @@ export default function Shell() {
             >
               Sign out
             </button>
+            {signOutFailed && (
+              <p role="alert" className="text-sm text-red-700">
+                Could not sign out. You are still signed in. Try again.
+              </p>
+            )}
           </div>
         )}
       </nav>

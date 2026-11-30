@@ -11,6 +11,7 @@ const emptyAccount = (email: string): api.Account => ({
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [known, setKnown] = useState(false)
   const [leftOnPurpose, setLeftOnPurpose] = useState(false)
+  const [signOutFailed, setSignOutFailed] = useState(false)
   const [session, setSession] = useState<api.Session | null>(null)
   const [account, setAccount] = useState<{ userId: string; value: api.Account } | null>(null)
 
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userId = session?.userId
   const signOut = async () => {
     setLeftOnPurpose(true)
+    setSignOutFailed(false)
     let ended = false
     try {
       await api.signOut()
@@ -55,11 +57,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await api.signOut('local')
         ended = true
       } catch {
-        // Still signed in; nothing more to do here.
+        // Still signed in; signOutFailed tells the person.
       }
     } finally {
       // A sign out that did not happen must not make a later expiry forget the page.
-      if (!ended) setLeftOnPurpose(false)
+      if (!ended) {
+        setLeftOnPurpose(false)
+        setSignOutFailed(true)
+      }
     }
   }
   const email = session?.email ?? ''
@@ -71,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (err: unknown) => {
         if (!live) return
         // The footer still shows the email local part with no role chip. Log the cause only, not the email.
-        console.error('Could not load the account', err)
+        console.error('Could not load the account', err instanceof Error ? err.message : 'unknown error')
         setAccount({ userId, value: emptyAccount(email) })
       },
     )
@@ -84,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loading = !known || (session !== null && current === null)
 
   return (
-    <AuthContext value={{ loading, session, account: current, signOut, leftOnPurpose }}>
+    <AuthContext value={{ loading, session, account: current, signOut, leftOnPurpose, signOutFailed }}>
       {children}
     </AuthContext>
   )
