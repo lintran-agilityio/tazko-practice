@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 /** The only auth file that talks to supabase-js. Everything else goes through these functions. */
-export type Session = { userId: string; email: string }
+export type Session = { userId: string; sessionId: string; email: string }
 export type Role = 'owner' | 'member' | 'observer'
 export type Account = { displayName: string; role: Role | null; isSuperAdmin: boolean }
 
@@ -15,8 +15,27 @@ const supabase = (): SupabaseClient => {
   return client
 }
 
-const toSession = (s: { user: { id: string; email?: string } } | null): Session | null =>
-  s ? { userId: s.user.id, email: s.user.email ?? '' } : null
+/**
+ * Signing in twice gives two sessions of the same person. The session_id claim of the access token
+ * tells them apart and stays the same when the token is refreshed. Without it, fall back to the user id.
+ */
+function sessionIdOf(accessToken: string | undefined, userId: string): string {
+  try {
+    const payload = (accessToken ?? '').split('.')[1] ?? ''
+    const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { session_id?: unknown }
+    if (typeof claims.session_id === 'string') return claims.session_id
+  } catch {
+    // Not a readable token: use the fallback below.
+  }
+  return userId
+}
+
+const toSession = (
+  s: { access_token?: string; user: { id: string; email?: string } } | null,
+): Session | null =>
+  s
+    ? { userId: s.user.id, sessionId: sessionIdOf(s.access_token, s.user.id), email: s.user.email ?? '' }
+    : null
 
 export async function getSession(): Promise<Session | null> {
   const { data } = await supabase().auth.getSession()

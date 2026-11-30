@@ -8,48 +8,38 @@ const emptyAccount = (email: string): api.Account => ({
   isSuperAdmin: false,
 })
 
+/** One sign out attempt, tied to the session that asked. Everything the screens need is derived from it. */
+type SignOutRun = { sessionId: string; status: 'running' | 'failed' | 'done' }
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [known, setKnown] = useState(false)
-  const [leftOnPurpose, setLeftOnPurpose] = useState(false)
-  const [signOutFailed, setSignOutFailed] = useState(false)
-  const [signingOut, setSigningOut] = useState(false)
-  const signingOutNow = useRef(false) // read synchronously so a fast double click cannot start two
-  // Who is signed in right now, readable from callbacks that outlive a render.
-  const currentUserId = useRef<string | null>(null)
-  // Counts sessions: it goes up whenever a session ends or another person takes over, even for the same
-  // email, so a late sign out error can tell whether it still belongs to the session it was started in.
-  const sessionEpoch = useRef(0)
   const [session, setSession] = useState<api.Session | null>(null)
   const [account, setAccount] = useState<{ userId: string; value: api.Account } | null>(null)
+  const [run, setRun] = useState<SignOutRun | null>(null)
+  // The most recent session seen, kept after it ends: it says which session a sign out was about.
+  const [lastSessionId, setLastSessionId] = useState<string | null>(null)
+  // The session that is live right now, readable from a sign out that outlives a render.
+  const liveSessionId = useRef<string | null>(null)
 
   useEffect(() => {
     let live = true
     // getSession only fills the gap before the first auth event; after that it is stale.
     let settled = false
-    const unsubscribe = api.onAuthChange((s) => {
-      if (!live) return
+    const take = (s: api.Session | null) => {
       settled = true
-      if (s) setLeftOnPurpose(false)
-      // A sign out failure belongs to one session: it ends with that session or when another person takes over.
-      if (!s || (currentUserId.current && currentUserId.current !== s.userId)) {
-        setSignOutFailed(false)
-        sessionEpoch.current += 1
-        // The session ended, so no sign out of it is still running as far as the next person is concerned.
-        signingOutNow.current = false
-        setSigningOut(false)
-      }
-      currentUserId.current = s?.userId ?? null
-      setSession((prev) => (prev?.userId === s?.userId && prev?.email === s?.email ? prev : s))
+      liveSessionId.current = s?.sessionId ?? null
+      if (s) setLastSessionId(s.sessionId)
+      setSession((prev) =>
+        prev?.sessionId === s?.sessionId && prev?.userId === s?.userId && prev?.email === s?.email ? prev : s,
+      )
       setKnown(true)
+    }
+    const unsubscribe = api.onAuthChange((s) => {
+      if (live) take(s)
     })
     api.getSession().then(
       (s) => {
-        if (!live || settled) return
-        settled = true
-        currentUserId.current = s?.userId ?? null
-        if (s) setLeftOnPurpose(false)
-        setSession(s)
-        setKnown(true)
+        if (live && !settled) take(s)
       },
       () => {
         if (live && !settled) setKnown(true)
@@ -62,40 +52,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const userId = session?.userId
+  const sessionId = session?.sessionId
+  // A sign out belongs to one session: when the session ends or another one starts, it simply stops
+  // matching, so there is nothing to reset.
+  const mine = sessionId && run?.sessionId === sessionId ? run : null
+  const signingOut = mine?.status === 'running'
+  const signOutFailed = mine?.status === 'failed'
+  // Signed out on purpose: the session that just ended is the one that asked, and its sign out did not fail.
+  const leftOnPurpose =
+    !session && run !== null && run.sessionId === lastSessionId && run.status !== 'failed'
+
   const signOut = async () => {
-    if (signingOutNow.current) return
-    signingOutNow.current = true
-    setSigningOut(true)
-    setLeftOnPurpose(true)
-    setSignOutFailed(false)
-    const startedIn = sessionEpoch.current
-    let ended = false
+    if (!sessionId || signingOut) return
+    // Only touches the run of the session that asked; a late answer cannot change a newer session's run.
+    const mark = (status: SignOutRun['status']) =>
+      setRun((prev) => (prev?.sessionId === sessionId ? { sessionId, status } : prev))
+    setRun({ sessionId, status: 'running' })
     try {
       await api.signOut()
-      ended = true
+      mark('done')
     } catch {
-      // The fallback ends whoever is signed in now. If the session changed while the request ran,
-      // that is someone who did not ask, so leave them alone.
-      if (sessionEpoch.current !== startedIn) return
+      // The fallback ends whoever is signed in now. If that is no longer the person who asked, leave them alone.
+      if (liveSessionId.current !== sessionId) return mark('failed')
       try {
         await api.signOut('local')
-        ended = true
+        mark('done')
       } catch {
-        // Still signed in; signOutFailed tells the person.
-      }
-    } finally {
-      // Release the busy state only if this is still the session that asked. When the session ended or changed,
-      // onAuthChange already released it, and a late answer must not free the next session's own sign out.
-      if (sessionEpoch.current === startedIn) {
-        signingOutNow.current = false
-        setSigningOut(false)
-      }
-      // A sign out that did not happen must not make a later expiry forget the page.
-      if (!ended) {
-        setLeftOnPurpose(false)
-        // Warn only the session that asked: if it ended or someone took over before the error arrived,
-        // there is nothing left to warn about.
-        if (currentUserId.current && sessionEpoch.current === startedIn) setSignOutFailed(true)
+        mark('failed') // still signed in: the footer tells the person
       }
     }
   }
