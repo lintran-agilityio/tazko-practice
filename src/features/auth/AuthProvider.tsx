@@ -54,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     setLeftOnPurpose(true)
     setSignOutFailed(false)
+    const startedFor = currentUserId.current
     let ended = false
     try {
       await api.signOut()
@@ -67,8 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } finally {
       // A sign out that did not happen must not make a later expiry forget the page.
-      // If the session already ended (the event came before the error), there is nothing left to warn about.
-      if (!ended && currentUserId.current) {
+      // Warn only the person who asked: if the session ended or someone else took over before the error
+      // arrived, there is nothing left to warn about.
+      if (!ended && currentUserId.current && currentUserId.current === startedFor) {
         setLeftOnPurpose(false)
         setSignOutFailed(true)
       }
