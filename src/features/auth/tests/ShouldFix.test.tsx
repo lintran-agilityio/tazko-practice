@@ -94,6 +94,19 @@ describe('M3 review follow-ups (#203)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('does not show a sign out failure to the person who took over', async () => {
+    const auth = mockAuth(session('minh'))
+    auth.api.signOut.mockImplementation(async () => {
+      act(() => auth.emit(session('hoa')))
+      throw new Error('late error')
+    })
+    renderAt('/board')
+    await screen.findByRole('heading', { level: 1, name: 'Board' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await screen.findByRole('navigation', { name: 'Main' })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('logs only the message of an account load error, never its details', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const auth = mockAuth(session('pat'))
