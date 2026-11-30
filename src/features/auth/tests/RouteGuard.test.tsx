@@ -52,6 +52,17 @@ describe("route guard (M3-3)", () => {
     expect(screen.queryByRole("heading", { level: 1, name: "Sign in" })).not.toBeInTheDocument();
   });
 
+  it.each(["/board", "/sign-in"])("shows a visible loading status on %s while loading", async (path) => {
+    const auth = mockAuth(null);
+    auth.api.getSession.mockReturnValue(new Promise(() => {}));
+    renderAt(path);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Loading");
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument();
+  });
+
   it("returns to the requested page after signing in", async () => {
     const auth = mockAuth(null);
     auth.api.signInWithPassword.mockImplementation(async () => {
