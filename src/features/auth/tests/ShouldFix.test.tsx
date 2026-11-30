@@ -1,0 +1,64 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../../../app/App'
+import { mockAuth, session } from './mockAuth'
+
+vi.mock('../api')
+
+const renderAt = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
+
+describe('M3 review follow-ups (#203)', () => {
+  beforeEach(() => vi.resetAllMocks())
+
+  it('tells the person when sign out failed, and they stay signed in', async () => {
+    const auth = mockAuth(session('minh'))
+    auth.api.signOut.mockRejectedValue(new Error('network'))
+    renderAt('/board')
+    await screen.findByRole('heading', { level: 1, name: 'Board' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not sign out. You are still signed in. Try again.',
+    )
+    expect(screen.getByRole('heading', { level: 1, name: 'Board' })).toBeInTheDocument()
+  })
+
+  it('clears the sign out failure message on the next try', async () => {
+    const auth = mockAuth(session('minh'))
+    auth.api.signOut.mockRejectedValueOnce(new Error('a')).mockRejectedValueOnce(new Error('b'))
+    renderAt('/board')
+    await screen.findByRole('heading', { level: 1, name: 'Board' })
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await screen.findByRole('alert')
+    auth.api.signOut.mockResolvedValue(undefined)
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('logs only the message of an account load error, never its details', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const auth = mockAuth(session('pat'))
+    auth.api.loadAccount.mockRejectedValue(
+      Object.assign(new Error('permission denied'), { details: 'Key (email)=(pat@acme.test)' }),
+    )
+    renderAt('/')
+    await screen.findByRole('navigation', { name: 'Main' })
+    const logged = JSON.stringify(error.mock.calls)
+    expect(logged).toContain('permission denied')
+    expect(logged).not.toContain('pat@')
+    error.mockRestore()
+  })
+
+  it('gives the Loading status an accessible name', async () => {
+    const auth = mockAuth(null)
+    auth.api.getSession.mockReturnValue(new Promise(() => {}))
+    renderAt('/board')
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument()
+  })
+})
